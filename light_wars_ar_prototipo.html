@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#07111b">
+<title>Light Wars AR — Prototipo</title>
+<style>
+:root{--cyan:#50eaff;--lime:#b7ff57;--red:#ff526b;--panel:rgba(5,17,29,.78)}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#07111b;color:#eafaff;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;touch-action:none}
+#stage{position:fixed;inset:0;background:radial-gradient(ellipse at center,#173449 0,#07111b 72%);overflow:hidden}
+#camera{position:absolute;width:100%;height:100%;object-fit:cover;display:none;transform:scaleX(1)}
+#shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(2,10,18,.55),transparent 26%,transparent 68%,rgba(2,10,18,.68));pointer-events:none}
+#grid{position:absolute;inset:0;opacity:.13;background-image:linear-gradient(rgba(80,234,255,.35) 1px,transparent 1px),linear-gradient(90deg,rgba(80,234,255,.35) 1px,transparent 1px);background-size:48px 48px;pointer-events:none}
+header{position:absolute;top:env(safe-area-inset-top,10px);left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;gap:8px;z-index:5}
+.brand{font-weight:900;letter-spacing:2px;font-size:13px;text-shadow:0 0 12px var(--cyan)}.brand small{display:block;color:var(--cyan);font-size:9px;letter-spacing:3px}
+.pill{background:var(--panel);border:1px solid #50eaff66;border-radius:999px;padding:7px 10px;font-size:11px;backdrop-filter:blur(8px)}
+#score{color:var(--lime);font-weight:800}
+#status{position:absolute;top:64px;left:50%;transform:translateX(-50%);z-index:5;white-space:nowrap;font-size:11px;color:#d6faff;background:var(--panel);padding:7px 12px;border:1px solid #50eaff55;border-radius:20px}
+#reticle{position:absolute;left:50%;top:50%;width:76px;height:76px;transform:translate(-50%,-50%);z-index:3;pointer-events:none;filter:drop-shadow(0 0 7px var(--cyan))}
+#reticle:before,#reticle:after{content:"";position:absolute;background:var(--cyan);box-shadow:0 0 8px var(--cyan)}
+#reticle:before{width:2px;height:76px;left:37px;top:0}#reticle:after{height:2px;width:76px;top:37px;left:0}
+.corner{position:absolute;width:15px;height:15px;border:2px solid var(--lime)}.tl{top:0;left:0;border-right:0;border-bottom:0}.tr{top:0;right:0;border-left:0;border-bottom:0}.bl{bottom:0;left:0;border-right:0;border-top:0}.br{bottom:0;right:0;border-left:0;border-top:0}
+.target{position:absolute;width:54px;height:54px;border:2px solid var(--red);border-radius:50%;display:grid;place-items:center;color:#fff;background:#ff526b22;box-shadow:0 0 18px #ff526b99;z-index:2;animation:pulse 1.2s infinite alternate}
+.target:before{content:"";position:absolute;width:30px;height:30px;border:1px solid var(--red);border-radius:50%}.target:after{content:"✦";font-size:22px;color:#fff;text-shadow:0 0 8px var(--red)}
+@keyframes pulse{to{transform:scale(1.12);box-shadow:0 0 28px #ff526bcc}}
+#bottom{position:absolute;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);left:14px;right:14px;z-index:6;display:flex;align-items:end;justify-content:space-between;gap:10px}
+#help{max-width:58%;font-size:10px;line-height:1.35;color:#d3eaf0;background:var(--panel);padding:9px 11px;border-radius:12px;border:1px solid #50eaff44}
+#fire{width:76px;height:76px;border-radius:50%;border:2px solid #ff7184;background:radial-gradient(circle,#ff6579,#a31336);color:white;font-weight:900;letter-spacing:1px;box-shadow:0 0 24px #ff315c88;font-size:12px}
+#fire:active{transform:scale(.94)}
+#menu{position:absolute;z-index:10;inset:0;display:flex;align-items:center;justify-content:center;padding:22px;background:rgba(2,9,16,.76);backdrop-filter:blur(8px)}
+.dialog{width:min(420px,100%);background:#0b1d2b;border:1px solid #50eaff66;border-radius:20px;padding:22px;box-shadow:0 0 40px #00cce533}
+h1{font-size:22px;letter-spacing:1px;margin:0 0 6px}.sub{color:var(--cyan);font-size:10px;letter-spacing:3px;font-weight:800}
+p{font-size:13px;line-height:1.5;color:#c5dbe3}
+.actions{display:grid;gap:9px;margin-top:18px}
+button{font:inherit;cursor:pointer}.action{border:1px solid #50eaff88;background:#102f40;color:#eaffff;border-radius:12px;padding:13px;font-weight:750}.action.primary{background:var(--cyan);color:#03131d;border:0}
+.note{font-size:10px;color:#8caab7;margin-top:14px}
+#toast{position:absolute;z-index:8;left:50%;top:48%;transform:translate(-50%,-50%);background:#06131deF;border:1px solid var(--lime);padding:12px 18px;border-radius:12px;color:var(--lime);font-weight:900;opacity:0;pointer-events:none;transition:opacity .15s}
+#toast.show{opacity:1}
+</style>
+</head>
+<body>
+<div id="stage">
+  <video id="camera" autoplay playsinline muted></video><div id="shade"></div><div id="grid"></div>
+  <header><div class="brand">LIGHT WARS <small>FIELD TEST // WEB AR</small></div><div class="pill">PUNTOS <span id="score">000</span></div></header>
+  <div id="status">CÁMARA INACTIVA · MODO SIMULACIÓN</div>
+  <div id="reticle"><i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i></div>
+  <div id="targets"></div>
+  <div id="bottom"><div id="help">Apunta moviendo el teléfono. Toca un objetivo o usa el botón DISPARAR.</div><button id="fire">DISPARAR</button></div>
+  <div id="toast">OBJETIVO ELIMINADO +100</div>
+  <div id="menu"><div class="dialog">
+    <div class="sub">PROTOTIPO EXPERIMENTAL</div><h1>LIGHT WARS AR</h1>
+    <p>Prueba inicial para el Redmi Note 14 Pro 4G. Esta versión usa la cámara y sensores del teléfono, sin depender de ARCore. Los objetivos son elementos gráficos superpuestos; todavía no están anclados al espacio real.</p>
+    <div class="actions">
+      <button class="action primary" id="start">ACTIVAR CÁMARA</button>
+      <button class="action" id="sim">PROBAR SIN CÁMARA</button>
+      <button class="action" id="motion">ACTIVAR SENSOR DE MOVIMIENTO</button>
+    </div>
+    <div class="note">Para usar la cámara, abre esta página desde un sitio HTTPS en Chrome y acepta el permiso. El sensor puede requerir permiso del navegador o del sistema.</div>
+  </div></div>
+</div>
+<script>
+const video=document.querySelector('#camera'), menu=document.querySelector('#menu'), statusEl=document.querySelector('#status');
+const targetLayer=document.querySelector('#targets'), scoreEl=document.querySelector('#score'), toast=document.querySelector('#toast');
+let score=0, targets=[], cameraOn=false, motionOn=false, yaw=0, pitch=0, lastShot=0;
+function setStatus(t){statusEl.textContent=t}
+function spawnTargets(n=4){
+ targetLayer.innerHTML='';targets=[];
+ const w=innerWidth,h=innerHeight;
+ for(let i=0;i<n;i++){
+  const el=document.createElement('div');el.className='target';
+  const x=12+Math.random()*76,y=20+Math.random()*58;
+  el.style.left=x+'%';el.style.top=y+'%';targetLayer.appendChild(el);
+  const obj={el,x,y,alive:true};targets.push(obj);
+  el.addEventListener('pointerdown',e=>{e.stopPropagation();hit(obj)});
+ }
+}
+function hit(t){if(!t||!t.alive)return;t.alive=false;t.el.remove();score+=100;scoreEl.textContent=String(score).padStart(3,'0');toast.classList.add('show');setTimeout(()=>toast.classList.remove('show'),500);if(targets.every(x=>!x.alive))spawnTargets(4)}
+async function startCamera(){
+ try{
+  if(!navigator.mediaDevices?.getUserMedia)throw new Error('El navegador requiere HTTPS para acceder a la cámara.');
+  const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
+  video.srcObject=stream;video.style.display='block';cameraOn=true;menu.style.display='none';setStatus('CÁMARA ACTIVA · MODO WEB AR');spawnTargets(4);
+ }catch(e){setStatus('CÁMARA NO DISPONIBLE');alert('No se pudo activar la cámara: '+e.message+'\n\nAbre el prototipo desde Chrome mediante un enlace HTTPS y permite el acceso a la cámara.');}
+}
+function startSim(){menu.style.display='none';setStatus('SIMULACIÓN ACTIVA · SIN CÁMARA');spawnTargets(4)}
+async function enableMotion(){
+ try{
+  if(typeof DeviceOrientationEvent==='undefined')throw new Error('Este navegador no expone el sensor de orientación.');
+  if(typeof DeviceOrientationEvent.requestPermission==='function'){
+   const p=await DeviceOrientationEvent.requestPermission();if(p!=='granted')throw new Error('Permiso de sensor denegado.');
+  }
+  window.addEventListener('deviceorientation',e=>{
+   if(e.alpha!=null){yaw=e.alpha;pitch=e.beta||0;motionOn=true;
+    // La orientación desplaza suavemente la retícula; la cámara no se altera.
+    const dx=Math.max(-24,Math.min(24,(yaw-180)*.13));
+    const dy=Math.max(-18,Math.min(18,((pitch||0)-45)*.12));
+    document.querySelector('#reticle').style.left=`calc(50% + ${dx}px)`;
+    document.querySelector('#reticle').style.top=`calc(50% + ${dy}px)`;
+   }
+  },true);
+  setStatus('SENSOR ACTIVO · MUEVE EL TELÉFONO');
+ }catch(e){alert(e.message+' Puedes seguir apuntando con el dedo en modo de prueba.')}
+}
+function shoot(){
+ const now=Date.now();if(now-lastShot<250)return;lastShot=now;
+ // Impacto simulado: el disparo acierta al objetivo más cercano al centro de la pantalla.
+ const cx=innerWidth/2,cy=innerHeight/2;
+ let nearest=null,dist=Infinity;
+ for(const t of targets){if(!t.alive)continue;const r=t.el.getBoundingClientRect();const d=Math.hypot(r.left+r.width/2-cx,r.top+r.height/2-cy);if(d<dist){dist=d;nearest=t}}
+ if(nearest&&dist<Math.min(innerWidth,innerHeight)*.24)hit(nearest);
+ else{toast.textContent='DISPARO FALLIDO';toast.classList.add('show');setTimeout(()=>{toast.classList.remove('show');toast.textContent='OBJETIVO ELIMINADO +100'},450)}
+}
+document.querySelector('#start').onclick=startCamera;
+document.querySelector('#sim').onclick=startSim;
+document.querySelector('#motion').onclick=enableMotion;
+document.querySelector('#fire').onclick=shoot;
+document.querySelector('#stage').addEventListener('pointermove',e=>{
+ if(e.pointerType==='touch'&&!motionOn&&menu.style.display==='none'){
+  const r=document.querySelector('#reticle');r.style.left=e.clientX+'px';r.style.top=e.clientY+'px';
+ }
+});
+</script>
+</body>
+</html>
